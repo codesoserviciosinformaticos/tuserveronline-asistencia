@@ -65,6 +65,28 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: Provide unzip
+        # flutter-action calls `unzip`, which the windows-2022 image no longer ships.
+        shell: bash
+        run: |
+          command -v unzip && exit 0
+          mkdir -p "$RUNNER_TEMP/bin"
+          cat > "$RUNNER_TEMP/bin/unzip" <<'EOF'
+          #!/usr/bin/env bash
+          set -e
+          dest=.; zip=
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -d) dest="$2"; shift 2 ;;
+              -*) shift ;;
+              *) zip="$1"; shift ;;
+            esac
+          done
+          exec 7z x -y -bso0 -bsp0 "-o$dest" "$zip"
+          EOF
+          chmod +x "$RUNNER_TEMP/bin/unzip"
+          cygpath -w "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
       - name: Install flutter
         id: flutter
         # arm64 builds with FLUTTER_WINDOWS_ARM_VERSION (>=3.44); x64 stays on FLUTTER_VERSION.
