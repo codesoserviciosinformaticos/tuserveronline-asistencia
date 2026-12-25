@@ -1,3 +1,5 @@
+> **TuServerOnline Asistencia**: versión modificada de RustDesk 1.5.5 por Codeso Servicios Informáticos S.L. Cambios y licencia en [tso/LEEME.md](tso/LEEME.md).
+
 <p align="center">
   <img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>
   <a href="#raw-steps-to-build">Build</a> •

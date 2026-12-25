@@ -2535,6 +2535,11 @@ pub fn load_custom_client() {
         };
         read_custom_client(&data.trim());
     }
+    // TuServerOnline: without a valid custom.txt, fall back to the embedded client
+    // configuration, so this build never uses RustDesk's name or public servers.
+    if !is_custom_client() {
+        read_custom_client(include_str!("../tso/cliente.txt").trim());
+    }
 }
 
 fn read_custom_client_advanced_settings(
@@ -2618,7 +2623,7 @@ pub fn read_custom_client(config: &str) {
         log::error!("Failed to decode custom client config");
         return;
     };
-    const KEY: &str = "5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=";
+    const KEY: &str = "PUPFOccXp148YFqh5oCcW6mFUgO31sw25ZlIXE2CO/I=";
     let Some(pk) = get_rs_pk(KEY) else {
         log::error!("Failed to parse public key of custom client");
         return;

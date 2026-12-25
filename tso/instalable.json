@@ -1,0 +1,12 @@
+{
+  "app-name": "TuServerOnline-Asistencia",
+  "conn-type": "incoming",
+  "disable-account": "Y",
+  "disable-ab": "Y",
+  "default-settings": { "temporary-password-length": "8", "enable-lan-discovery": "N", "verification-method": "use-both-passwords" },
+  "override-settings": {
+    "custom-rendezvous-server": "asistencia.tuserveronline.com",
+    "key": "2s+QyJNSMlzKeRP8H+HBQ7aVlAhsPQ7vaYqd79SiVFU=",
+    "hide-server-settings": "Y"
+  }
+}
