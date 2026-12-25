@@ -7,6 +7,7 @@
   "override-settings": {
     "custom-rendezvous-server": "asistencia.tuserveronline.com",
     "key": "2s+QyJNSMlzKeRP8H+HBQ7aVlAhsPQ7vaYqd79SiVFU=",
+    "hide-remote-printer-settings": "Y",
     "hide-server-settings": "Y"
   }
 }

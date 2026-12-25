@@ -10,6 +10,7 @@ Cambios respecto a RustDesk (diciembre de 2026):
 - servidor propio (`asistencia.tuserveronline.com`) y su clave pública;
 - configuración firmada con una clave de Codeso (`tso/*.json` y `tso/*.txt`);
 - enlace a este código en «Acerca de»;
+- sin impresora remota (su componente es cerrado y exclusivo de los clientes de pago de RustDesk);
 - compilación reducida a Windows x64 (`.github/workflows/asistencia-windows.yml`).
 
 Versiones: `cliente` (asistencia puntual, sin instalar), `instalable` (equipos con

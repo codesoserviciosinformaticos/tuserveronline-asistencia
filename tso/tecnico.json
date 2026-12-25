@@ -4,6 +4,7 @@
   "default-settings": { "temporary-password-length": "8", "enable-lan-discovery": "N" },
   "override-settings": {
     "custom-rendezvous-server": "asistencia.tuserveronline.com",
-    "key": "2s+QyJNSMlzKeRP8H+HBQ7aVlAhsPQ7vaYqd79SiVFU="
+    "key": "2s+QyJNSMlzKeRP8H+HBQ7aVlAhsPQ7vaYqd79SiVFU=",
+    "hide-remote-printer-settings": "Y"
   }
 }
