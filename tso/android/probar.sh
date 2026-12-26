@@ -36,7 +36,7 @@ for vuelta in 1 2 3 4 5 6 7 8 9; do
   for t in "\\|(detener|parar|stop) (el )?(servicio|service)$" "estoy de acuerdo|i agree" "^permitir|^allow|while using" "^start now|^start\||^iniciar ahora|^comenzar" "\\|(iniciar|start) (servicio|service)$" "^aceptar|^ok\||\|ok$|\|aceptar$"; do
     xy=$(pulsar "$t"); [ -z "$xy" ] && continue
     echo "vuelta $vuelta: «$t» en $xy"
-    if [[ "$t" == detener* ]]; then compartiendo=1; break 2; fi
+    if [[ "$t" == *detener* ]]; then compartiendo=1; break 2; fi
     adb shell input tap $xy; hecho=1; sleep 4
     adb exec-out screencap -p > "prueba/$i.png"; i=$((i+1)); break
   done
