@@ -53,8 +53,11 @@ class HomePageState extends State<HomePage> {
       ));
     }
     if (isAndroid && !bind.isOutgoingOnly()) {
+      // TuServerOnline: the support client opens on "Share screen", not on an empty chat.
+      if (bind.isIncomingOnly()) _pages.add(ServerPage());
       _chatPageTabIndex = _pages.length;
-      _pages.addAll([ChatPage(type: ChatPageType.mobileMain), ServerPage()]);
+      _pages.add(ChatPage(type: ChatPageType.mobileMain));
+      if (!bind.isIncomingOnly()) _pages.add(ServerPage());
     }
     _pages.add(SettingsPage());
   }

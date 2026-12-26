@@ -30,12 +30,22 @@ for n in T.parse('/tmp/v.xml').iter('node'):
         a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds'))); print((a+c)//2,(b+d)//2); break
 PY
 }
-i=2
-for t in "iniciar servicio|start service" "^aceptar|^ok\||\|ok$|\|aceptar$" "^permitir|^allow" "iniciar ahora|start now|^comenzar|^start\|" ; do
-  xy=$(pulsar "$t"); echo "«$t» -> ${xy:-no aparece}"
-  [ -n "$xy" ] && adb shell input tap $xy; sleep 6
-  adb exec-out screencap -p > "prueba/$i.png"; i=$((i+1))
+i=2; vistos=""
+for vuelta in 1 2 3 4 5 6 7 8 9; do
+  hecho=""
+  for t in "detener servicio|stop service" "estoy de acuerdo|i agree" "^permitir|^allow|while using" "^start now|^start\||^iniciar ahora|^comenzar" "iniciar servicio|start service" "^aceptar|^ok\||\|ok$|\|aceptar$"; do
+    xy=$(pulsar "$t"); [ -z "$xy" ] && continue
+    echo "vuelta $vuelta: «$t» en $xy"
+    if [[ "$t" == detener* ]]; then compartiendo=1; break 2; fi
+    adb shell input tap $xy; hecho=1; sleep 4
+    adb exec-out screencap -p > "prueba/$i.png"; i=$((i+1)); break
+  done
+  [ -z "$hecho" ] && sleep 2
 done
+if [ -n "${compartiendo:-}" ]; then echo "Compartiendo pantalla"; else echo "NO LLEGA A COMPARTIR"; mal=1; fi
+adb shell uiautomator dump /sdcard/v.xml >/dev/null 2>&1; adb pull /sdcard/v.xml prueba/final.xml >/dev/null 2>&1
+adb shell dumpsys media_projection > prueba/captura.txt
+adb shell cat /proc/net/udp /proc/net/udp6 > prueba/udp.txt 2>&1
 sleep 10; adb exec-out screencap -p > prueba/$i-final.png
 adb logcat -d > prueba/logcat.txt
 if adb shell pidof $P >/dev/null; then echo "Sigue abierta"; else echo "SE HA CERRADO"; mal=1; fi
