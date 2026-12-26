@@ -3102,6 +3102,10 @@ pub mod server_side {
                 crate::read_custom_client(&custom_client_config);
             }
         }
+        // TuServerOnline: started at boot there is no Flutter side to load the embedded config.
+        if !crate::common::is_custom_client() {
+            crate::load_custom_client();
+        }
         std::thread::spawn(move || start_server(true));
     }
 
