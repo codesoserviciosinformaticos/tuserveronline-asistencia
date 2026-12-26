@@ -33,7 +33,7 @@ PY
 i=2; vistos=""
 for vuelta in 1 2 3 4 5 6 7 8 9; do
   hecho=""
-  for t in "detener servicio|stop service" "estoy de acuerdo|i agree" "^permitir|^allow|while using" "^start now|^start\||^iniciar ahora|^comenzar" "iniciar servicio|start service" "^aceptar|^ok\||\|ok$|\|aceptar$"; do
+  for t in "\\|(detener|parar|stop) (el )?(servicio|service)$" "estoy de acuerdo|i agree" "^permitir|^allow|while using" "^start now|^start\||^iniciar ahora|^comenzar" "\\|(iniciar|start) (servicio|service)$" "^aceptar|^ok\||\|ok$|\|aceptar$"; do
     xy=$(pulsar "$t"); [ -z "$xy" ] && continue
     echo "vuelta $vuelta: «$t» en $xy"
     if [[ "$t" == detener* ]]; then compartiendo=1; break 2; fi
