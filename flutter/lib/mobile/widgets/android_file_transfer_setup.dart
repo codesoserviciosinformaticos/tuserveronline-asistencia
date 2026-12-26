@@ -19,11 +19,15 @@ Future<bool> showAndroidFileTransferSetup(FFI ffi) async {
   }
 
   try {
-    final choice = await ffi.dialogManager.show<_FolderChoice>(
-      (_, close, __) => _setupDialog(close),
-      backDismiss: true,
-      forceGlobal: true,
-    );
+    // TuServerOnline: the support client starts with the app's own folder;
+    // the customer can pick another one later with "Change Path".
+    final choice = bind.isIncomingOnly()
+        ? _FolderChoice.workspace
+        : await ffi.dialogManager.show<_FolderChoice>(
+            (_, close, __) => _setupDialog(close),
+            backDismiss: true,
+            forceGlobal: true,
+          );
     if (choice == null) return false;
     switch (choice) {
       case _FolderChoice.workspace:
