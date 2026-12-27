@@ -3,7 +3,7 @@
 set -uo pipefail
 mkdir -p prueba; mal=0
 for n in TuServerOnline-Asistencia TuServerOnline-Tecnico; do
-  hdiutil attach -nobrowse -mountpoint "/tmp/m-$n" salida/$n-*.dmg >/dev/null
+  hdiutil attach -nobrowse -mountpoint "/tmp/m-$n" "$(ls salida/$n-x86_64.dmg salida/$n-aarch64.dmg 2>/dev/null | head -1)" >/dev/null
   ditto "/tmp/m-$n/$n.app" "/Applications/$n.app"; hdiutil detach "/tmp/m-$n" >/dev/null
   codesign --verify --deep --strict "/Applications/$n.app" || mal=1
   open "/Applications/$n.app"; sleep 30
