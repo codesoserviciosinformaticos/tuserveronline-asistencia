@@ -22,7 +22,7 @@ jobs:
 
   ios:
     needs: [bridge]
-    runs-on: macos-15 # los macos-26 se quedaban en cola; Apple exige el SDK de iOS 26, que aquí está en Xcode 26.3
+    runs-on: macos-15-intel # los de chip Apple se quedaban sin asignar; Apple exige el SDK de iOS 26 (Xcode 26.3)
     timeout-minutes: 180
     steps:
       - name: Checkout source code
