@@ -11,7 +11,7 @@ Cambios respecto a RustDesk (diciembre de 2026):
 - configuración firmada con una clave de Codeso (`tso/*.json` y `tso/*.txt`);
 - enlace a este código en «Acerca de»;
 - sin impresora remota (su componente es cerrado y exclusivo de los clientes de pago de RustDesk);
-- compilación de Windows x64, Mac (Intel y Apple Silicon) y Android (`.github/workflows/asistencia-*.yml`);
+- compilación de Windows x64, Mac (Intel y Apple Silicon), Android y, como técnico, iPhone y iPad (`.github/workflows/asistencia-*.yml`);
 - versión propia por fecha (`tso/version.txt`), visible en el programa, el instalador y las propiedades del archivo;
 - aviso «Cargando…» con el logo al abrir el programa en Windows y textos de conexión propios;
 - identificadores propios en Mac y Android (`es.codeso.tuserveronline.*`).

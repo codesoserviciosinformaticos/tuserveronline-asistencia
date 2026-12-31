@@ -2544,6 +2544,10 @@ pub fn load_custom_client() {
     // TuServerOnline: without a valid custom.txt, fall back to the embedded client
     // configuration, so this build never uses RustDesk's name or public servers.
     if !is_custom_client() {
+        // An iPhone or iPad can only control other computers, so there it is the technician app.
+        #[cfg(target_os = "ios")]
+        read_custom_client(include_str!("../tso/tecnico.txt").trim());
+        #[cfg(not(target_os = "ios"))]
         read_custom_client(include_str!("../tso/cliente.txt").trim());
     }
 }

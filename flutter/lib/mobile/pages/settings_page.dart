@@ -1061,12 +1061,14 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
           tiles: [
             SettingsTile(
                 onPressed: (context) async {
-                  await launchUrl(Uri.parse(url));
+                  await launchUrl(Uri.parse(
+                      'https://github.com/codesoserviciosinformaticos/tuserveronline-asistencia'));
                 },
-                title: Text('${translate('Version')}: $version'),
+                title: Text(
+                    '${translate('Version')}: ${tsoVersion()} (RustDesk $version)'),
                 value: Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text('rustdesk.com',
+                  child: Text('Código fuente (AGPL-3.0)',
                       style: TextStyle(
                         decoration: TextDecoration.underline,
                       )),
