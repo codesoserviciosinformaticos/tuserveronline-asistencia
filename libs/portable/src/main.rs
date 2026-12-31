@@ -223,6 +223,10 @@ fn is_windows_7() -> bool {
 }
 
 fn execute(path: PathBuf, args: Vec<String>, _ui: bool) {
+    #[cfg(windows)]
+    if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
+        ui::close_when_visible(name);
+    }
     println!("executing {}", path.display());
     // setup env
     let exe = std::env::current_exe().unwrap_or_default();
@@ -371,22 +375,53 @@ mod win {
     }
 
     fn has_visible_window(pid: u32) -> bool {
+        any_visible_window(&|window_pid| window_pid == pid)
+    }
+
+    /// Igual, pero buscando por el nombre del programa: sirve aunque el proceso que lo abre siga
+    /// retenido (por ejemplo, por un antivirus que analiza el archivo la primera vez).
+    pub(super) fn has_visible_window_of(exe: &str) -> bool {
+        any_visible_window(&|pid| process_file_name(pid).is_some_and(|n| n.eq_ignore_ascii_case(exe)))
+    }
+
+    fn process_file_name(pid: u32) -> Option<String> {
+        use winapi::um::{
+            handleapi::CloseHandle, processthreadsapi::OpenProcess,
+            winbase::QueryFullProcessImageNameW, winnt::PROCESS_QUERY_LIMITED_INFORMATION,
+        };
+        let mut buffer = [0u16; 1024];
+        let mut len = buffer.len() as u32;
+        let ok = unsafe {
+            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if process.is_null() {
+                return None;
+            }
+            let ok = QueryFullProcessImageNameW(process, 0, buffer.as_mut_ptr(), &mut len);
+            CloseHandle(process);
+            ok
+        };
+        if ok == 0 {
+            return None;
+        }
+        let path = String::from_utf16_lossy(&buffer[..len as usize]);
+        path.rsplit('\\').next().map(|name| name.to_owned())
+    }
+
+    fn any_visible_window(matches: &dyn Fn(u32) -> bool) -> bool {
         use winapi::shared::{
             minwindef::{BOOL, BYTE, DWORD, FALSE, LPARAM, TRUE},
             windef::{HWND, RECT},
         };
         use winapi::um::winuser::*;
 
-        struct Search {
-            pid: DWORD,
+        struct Search<'a> {
+            matches: &'a dyn Fn(u32) -> bool,
             found: bool,
         }
 
         unsafe extern "system" fn check(hwnd: HWND, lparam: LPARAM) -> BOOL {
             let search = &mut *(lparam as *mut Search);
-            let mut pid: DWORD = 0;
-            GetWindowThreadProcessId(hwnd, &mut pid);
-            if pid != search.pid || IsWindowVisible(hwnd) == FALSE {
+            if IsWindowVisible(hwnd) == FALSE {
                 return TRUE;
             }
             // La ventana nace transparente (opacidad 0) y se hace visible al final.
@@ -408,11 +443,19 @@ mod win {
             {
                 return TRUE;
             }
+            let mut pid: DWORD = 0;
+            GetWindowThreadProcessId(hwnd, &mut pid);
+            if !(search.matches)(pid) {
+                return TRUE;
+            }
             search.found = true;
             FALSE
         }
 
-        let mut search = Search { pid, found: false };
+        let mut search = Search {
+            matches,
+            found: false,
+        };
         unsafe {
             EnumWindows(Some(check), &mut search as *mut Search as LPARAM);
         }

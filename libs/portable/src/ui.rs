@@ -2,6 +2,7 @@
 use native_windows_gui as nwg;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::OnceLock;
 
 const LOGO_DATA: &[u8] = include_bytes!("./res/logo.png");
 const GIF_DATA: &[u8] = include_bytes!("./res/spin.gif");
@@ -12,6 +13,15 @@ const GIF_HEIGHT: i32 = 40;
 const LABEL_HEIGHT: i32 = 62;
 const GIF_DELAY: u64 = 40;
 const BG_COLOR: [u8; 3] = [255, 255, 255];
+// Cada cuántos pasos de la animación se mira si el programa ya se ve.
+const CHECK_EVERY: usize = 4;
+
+static PROGRAM: OnceLock<String> = OnceLock::new();
+
+/// A partir de aquí el aviso se quita solo en cuanto se ve una ventana de este programa.
+pub fn close_when_visible(exe: &str) {
+    let _ = PROGRAM.set(exe.to_owned());
+}
 
 fn strip(
     parent: &nwg::Window,
@@ -66,6 +76,8 @@ fn ui() -> Result<(), nwg::NwgError> {
         .build(&mut timer)?;
 
     let handle = window.handle;
+    let seen = Cell::new(false);
+    let ticks = Cell::new(0usize);
     let state = Rc::new((spinner, RefCell::new(frames), Cell::new(0usize)));
     let events = state.clone();
     let handler = nwg::full_bind_event_handler(&handle, move |event, _data, _handle| match event {
@@ -75,6 +87,16 @@ fn ui() -> Result<(), nwg::NwgError> {
             let frames = frames.borrow();
             index.set((index.get() + 1) % frames.len());
             spinner.set_bitmap(Some(&frames[index.get()]));
+
+            ticks.set(ticks.get() + 1);
+            if ticks.get() % CHECK_EVERY == 0 {
+                if seen.get() {
+                    // Una comprobación después, con el primer fotograma ya pintado.
+                    nwg::stop_thread_dispatch();
+                } else if let Some(exe) = PROGRAM.get() {
+                    seen.set(crate::win::has_visible_window_of(exe));
+                }
+            }
         }
         _ => {}
     });
@@ -82,6 +104,7 @@ fn ui() -> Result<(), nwg::NwgError> {
     window.set_visible(true);
     timer.start();
     nwg::dispatch_thread_events();
+    window.set_visible(false);
     nwg::unbind_event_handler(&handler);
     Ok(())
 }
