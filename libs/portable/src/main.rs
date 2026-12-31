@@ -318,6 +318,8 @@ fn main() -> Result<(), String> {
             args = vec!["--quick_support".to_owned()];
         }
         execute(exe, args, ui);
+        #[cfg(windows)]
+        win::remove_previous_version();
     }
     Ok(())
 }
@@ -343,10 +345,6 @@ mod win {
         const KEY: &str = "TSO_ESPERAR_PID";
         const GRACE_MS: u32 = 3_000;
         const TIMEOUT_MS: u32 = 10_000;
-        // El que se apartó al sustituirlo (src/updater/tso.rs).
-        if let Ok(exe) = std::env::current_exe() {
-            let _ = fs::remove_file(exe.with_extension("anterior"));
-        }
         let pid = std::env::var(KEY).ok().and_then(|pid| pid.parse::<u32>().ok());
         std::env::remove_var(KEY);
         let Some(pid) = pid else { return };
@@ -369,6 +367,19 @@ mod win {
             }
         }
         std::thread::sleep(std::time::Duration::from_millis(300));
+    }
+
+    /// Borra el archivo que se apartó al sustituirlo (src/updater/tso.rs). Un antivirus puede tenerlo
+    /// abierto un rato; si no se deja, se borra la próxima vez que se abra el programa.
+    pub(super) fn remove_previous_version() {
+        let Ok(exe) = std::env::current_exe() else { return };
+        let previous = exe.with_extension("anterior");
+        for _ in 0..60 {
+            if !previous.exists() || fs::remove_file(&previous).is_ok() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
     }
 
     pub(super) fn schedule_verified_update_cleanup() -> std::io::Result<()> {
