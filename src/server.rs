@@ -681,6 +681,13 @@ pub async fn start_server(is_server: bool, no_server: bool) {
         if !crate::is_server() {
             if let Err(err) = start_gui_ipc().await {
                 log::error!("Local hosting unavailable: failed to start GUI IPC listener: {err:#}");
+                // La primera vez, un antivirus puede tener abierta otra copia en su zona de análisis,
+                // que ocupa el canal hasta que termina. Sin esto no habría contraseña hasta reabrir.
+                static INTENTOS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+                if INTENTOS.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < 300 {
+                    hbb_common::sleep(1.0).await;
+                    std::thread::spawn(|| start_server(false, false));
+                }
                 return;
             }
         }
