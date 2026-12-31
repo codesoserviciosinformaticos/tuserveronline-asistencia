@@ -28,6 +28,7 @@ native-windows-gui = {version = "1.0", default-features = false, features = ["an
 
 [package.metadata.winres]
 LegalCopyright = "Copyright © 2026 Purslane Tech Pte. Ltd. Modified by Codeso Servicios Informaticos S.L. AGPL-3.0"
+CompanyName = "Codeso Servicios Informaticos S.L."
 ProductName = "TuServerOnline Asistencia"
 OriginalFilename = "rustdesk.exe"
 FileDescription = "TuServerOnline Asistencia"

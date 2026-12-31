@@ -1821,7 +1821,7 @@ md \"{path}\"
 reg add {subkey} /f
 reg add {subkey} /f /v DisplayIcon /t REG_SZ /d \"{display_icon}\"
 reg add {subkey} /f /v DisplayName /t REG_SZ /d \"{app_name}\"
-reg add {subkey} /f /v DisplayVersion /t REG_SZ /d \"{version}\"
+reg add {subkey} /f /v DisplayVersion /t REG_SZ /d \"{tso_version}\"
 reg add {subkey} /f /v Version /t REG_SZ /d \"{version}\"
 reg add {subkey} /f /v BuildDate /t REG_SZ /d \"{build_date}\"
 reg add {subkey} /f /v InstallLocation /t REG_SZ /d \"{path}\"
@@ -1845,6 +1845,7 @@ copy /Y \"{tmp_path}\\Uninstall {app_name}.lnk\" \"{path}\\\"
         display_icon = shortcut_icon_location.as_deref().unwrap_or(exe.as_str()),
         nested_exe = escape_nested_cmd_ampersands(&exe),
         version = crate::VERSION.replace("-", "."),
+        tso_version = crate::common::tso_version(),
         build_date = crate::BUILD_DATE,
         sleep = if debug { "timeout 300" } else { "" },
         dels = if debug { "" } else { &dels },
@@ -3616,6 +3617,7 @@ pub fn update_me(debug: bool) -> ResultType<()> {
         version_build: &str,
         size: u64,
     ) -> String {
+        let tso_version = crate::common::tso_version();
         let reg_display_icon = if is_msi.unwrap_or(false) {
             "".to_string()
         } else {
@@ -3627,7 +3629,7 @@ pub fn update_me(debug: bool) -> ResultType<()> {
         format!(
             "
 {reg_display_icon}
-reg add {subkey} /f /v DisplayVersion /t REG_SZ /d \"{version}\"
+reg add {subkey} /f /v DisplayVersion /t REG_SZ /d \"{tso_version}\"
 reg add {subkey} /f /v Version /t REG_SZ /d \"{version}\"
 reg add {subkey} /f /v BuildDate /t REG_SZ /d \"{build_date}\"
 reg add {subkey} /f /v VersionMajor /t REG_DWORD /d {version_major}
@@ -3651,9 +3653,10 @@ reg add {subkey} /f /v EstimatedSize /t REG_DWORD /d {size}
             size,
         );
         let reg_cmd_msi = if let Some(reg_msi_key) = &reg_msi_key {
+            let tso_version = crate::common::tso_version();
             // This is best-effort: failure may leave a stale version in the Windows app list,
             // but should not interrupt the update.
-            format!("reg add {reg_msi_key} /f /v DisplayVersion /t REG_SZ /d \"{version}\"")
+            format!("reg add {reg_msi_key} /f /v DisplayVersion /t REG_SZ /d \"{tso_version}\"")
         } else {
             "".to_owned()
         };

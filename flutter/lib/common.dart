@@ -3794,6 +3794,16 @@ Widget loadPowered(BuildContext context) {
   ).marginOnly(top: 6);
 }
 
+/// Versión propia de TuServerOnline (tso/version.txt), distinta de la de RustDesk.
+String tsoVersion() => bind.mainGetCommonSync(key: 'tso-version');
+
+Widget loadTsoVersion(BuildContext context) => Opacity(
+    opacity: 0.6,
+    child: Text(
+      '${translate('Version')} ${tsoVersion()}',
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10),
+    )).marginOnly(top: 2);
+
 const _kDefaultLogoAsset = 'assets/logo.png';
 const _kLightLogoAsset = 'assets/logo_light.png';
 const _kDarkLogoAsset = 'assets/logo_dark.png';

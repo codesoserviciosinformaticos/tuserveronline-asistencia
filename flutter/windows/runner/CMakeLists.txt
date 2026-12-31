@@ -22,11 +22,22 @@ add_executable(${BINARY_NAME} WIN32
 apply_standard_settings(${BINARY_NAME})
 
 # Add preprocessor definitions for the build version.
-target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION=\"${FLUTTER_VERSION}\"")
-target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MAJOR=${FLUTTER_VERSION_MAJOR}")
-target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MINOR=${FLUTTER_VERSION_MINOR}")
-target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_PATCH=${FLUTTER_VERSION_PATCH}")
-target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTTER_VERSION_BUILD}")
+# Versión propia de TuServerOnline (año.mes.día[.compilación]), no la de pubspec.yaml.
+set(TSO_VERSION_FILE "${CMAKE_CURRENT_SOURCE_DIR}/../../../tso/version.txt")
+file(STRINGS "${TSO_VERSION_FILE}" TSO_VERSION LIMIT_COUNT 1)
+if(NOT TSO_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)(\\.([0-9]+))?$")
+  message(FATAL_ERROR "tso/version.txt no es válido: ${TSO_VERSION}")
+endif()
+set(TSO_VERSION_BUILD 0)
+if(CMAKE_MATCH_5)
+  set(TSO_VERSION_BUILD ${CMAKE_MATCH_5})
+endif()
+target_compile_definitions(${BINARY_NAME} PRIVATE
+  "FLUTTER_VERSION=\"${TSO_VERSION}\""
+  "FLUTTER_VERSION_MAJOR=${CMAKE_MATCH_1}"
+  "FLUTTER_VERSION_MINOR=${CMAKE_MATCH_2}"
+  "FLUTTER_VERSION_PATCH=${CMAKE_MATCH_3}"
+  "FLUTTER_VERSION_BUILD=${TSO_VERSION_BUILD}")
 
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")

@@ -165,6 +165,8 @@ class _InstallPageBodyState extends State<_InstallPageBody>
             children: [
               Text(translate('Installation'),
                   style: Theme.of(context).textTheme.headlineMedium),
+              Text('${bind.mainGetAppNameSync()} · ${translate('Version')} ${tsoVersion()}')
+                  .marginOnly(top: 4),
               Table(
                 columnWidths: const {
                   0: IntrinsicColumnWidth(),

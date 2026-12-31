@@ -120,6 +120,12 @@ impl Drop for SimpleCallOnReturn {
     }
 }
 
+/// Versión propia de TuServerOnline, la que ve el usuario. `crate::VERSION` sigue siendo la de
+/// RustDesk: los dos equipos la comparan al conectar y no se debe cambiar.
+pub fn tso_version() -> &'static str {
+    include_str!("../tso/version.txt").trim()
+}
+
 /// `sodium_init()` chooses libsodium's implementations, so it runs before anything else uses the
 /// library: a later call swaps Poly1305 under a computation another thread is in the middle of.
 pub fn init_sodium() {

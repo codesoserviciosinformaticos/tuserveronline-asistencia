@@ -87,6 +87,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         ),
       Align(
         alignment: Alignment.center,
+        child: loadTsoVersion(context),
+      ),
+      Align(
+        alignment: Alignment.center,
         child: loadLogo(),
       ),
       buildTip(context),
