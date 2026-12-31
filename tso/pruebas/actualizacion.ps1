@@ -1,11 +1,12 @@
 ﻿# Instala una versión publicada en un Windows limpio y comprueba si se actualiza sola. La usa asistencia-probar.yml.
-param([string]$Programa, [string]$Anterior, [string]$Esperada, [string]$Casilla, [int]$Segundos = 150)
+param([string]$Programa, [string]$Anterior, [string]$Esperada, [string]$Casilla, [int]$Segundos = 110)
 $ErrorActionPreference = 'Stop'
 $app = $Programa -replace '-Instalable$', ''
 $url = "https://tuserveronline.com/descargas/actualizacion/$Programa-$Anterior.exe"
 $bajado = "$env:RUNNER_TEMP\$Programa.exe"; Invoke-WebRequest $url -OutFile $bajado
 "Firma: $((Get-AuthenticodeSignature $bajado).Status)"
-Start-Process $bajado '--silent-install' -Wait
+# Sin -Wait: esperaría también a los procesos que deja abiertos, y se actualiza en medio minuto.
+Start-Process $bajado '--silent-install'
 $exe = "$env:ProgramFiles\$app\$app.exe"; $clave = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$app"
 function Estado {
   $s = Get-Service $app -ErrorAction SilentlyContinue
@@ -13,10 +14,10 @@ function Estado {
     Registro = (Get-ItemProperty $clave -ErrorAction SilentlyContinue).DisplayVersion; Servicio = "$($s.Status)"
     Procesos = (Get-CimInstance Win32_Process -Filter "Name='$app.exe'" | ForEach-Object { ($_.CommandLine -replace '.*exe"?\s*', '').Trim() + "@$($_.SessionId)" }) -join ' ' }
 }
-foreach ($i in 1..60) { if ((Estado).Servicio -eq 'Running') { break }; Start-Sleep 1 }
-"Instalado: $(Estado)"
-if ((Estado).Archivo -ne $Anterior) { throw "no se ha instalado la $Anterior" }
-if ($Casilla) { Start-Process $exe "--option allow-auto-update $Casilla" -Wait; Start-Sleep 2; "Casilla: $Casilla" }
+foreach ($i in 1..60) { $e = Estado; if ($e.Servicio -eq 'Running') { break }; Start-Sleep 1 }
+"Instalado: $e"
+if ($e.Archivo -ne $Anterior) { throw "no se ha instalado la $Anterior" }
+if ($Casilla) { Start-Process $exe "--option allow-auto-update $Casilla"; Start-Sleep 3; "Casilla: $Casilla" }
 Start-Process $exe
 $t = Get-Date; $antes = ''
 while (((Get-Date) - $t).TotalSeconds -lt $Segundos) {
