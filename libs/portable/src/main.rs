@@ -375,13 +375,28 @@ mod win {
     }
 
     fn has_visible_window(pid: u32) -> bool {
-        any_visible_window(&|window_pid| window_pid == pid)
+        any_visible_window(&|_, window_pid| window_pid == pid)
     }
 
     /// Igual, pero buscando por el nombre del programa: sirve aunque el proceso que lo abre siga
     /// retenido (por ejemplo, por un antivirus que analiza el archivo la primera vez).
     pub(super) fn has_visible_window_of(exe: &str) -> bool {
-        any_visible_window(&|pid| process_file_name(pid).is_some_and(|n| n.eq_ignore_ascii_case(exe)))
+        // Este paquete suele llamarse igual que el programa: la clase evita que el aviso se vea a sí mismo.
+        any_visible_window(&|hwnd, pid| {
+            window_class(hwnd) == PROGRAM_WINDOW_CLASS
+                && process_file_name(pid).is_some_and(|name| name.eq_ignore_ascii_case(exe))
+        })
+    }
+
+    // Debe coincidir con kWindowClassName de flutter/windows/runner/win32_window.cpp.
+    const PROGRAM_WINDOW_CLASS: &str = "FLUTTER_RUNNER_WIN32_WINDOW";
+
+    fn window_class(hwnd: winapi::shared::windef::HWND) -> String {
+        let mut buffer = [0u16; 128];
+        let len = unsafe {
+            winapi::um::winuser::GetClassNameW(hwnd, buffer.as_mut_ptr(), buffer.len() as i32)
+        };
+        String::from_utf16_lossy(&buffer[..len.max(0) as usize])
     }
 
     fn process_file_name(pid: u32) -> Option<String> {
@@ -407,7 +422,9 @@ mod win {
         path.rsplit('\\').next().map(|name| name.to_owned())
     }
 
-    fn any_visible_window(matches: &dyn Fn(u32) -> bool) -> bool {
+    fn any_visible_window(
+        matches: &dyn Fn(winapi::shared::windef::HWND, u32) -> bool,
+    ) -> bool {
         use winapi::shared::{
             minwindef::{BOOL, BYTE, DWORD, FALSE, LPARAM, TRUE},
             windef::{HWND, RECT},
@@ -415,7 +432,7 @@ mod win {
         use winapi::um::winuser::*;
 
         struct Search<'a> {
-            matches: &'a dyn Fn(u32) -> bool,
+            matches: &'a dyn Fn(HWND, u32) -> bool,
             found: bool,
         }
 
@@ -445,7 +462,7 @@ mod win {
             }
             let mut pid: DWORD = 0;
             GetWindowThreadProcessId(hwnd, &mut pid);
-            if !(search.matches)(pid) {
+            if !(search.matches)(hwnd, pid) {
                 return TRUE;
             }
             search.found = true;
