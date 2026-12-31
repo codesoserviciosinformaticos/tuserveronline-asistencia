@@ -22,7 +22,7 @@ jobs:
 
   ios:
     needs: [bridge]
-    runs-on: macos-26
+    runs-on: macos-15 # los macos-26 se quedaban en cola; Apple exige el SDK de iOS 26, que aquí está en Xcode 26.3
     timeout-minutes: 180
     steps:
       - name: Checkout source code
@@ -33,6 +33,7 @@ jobs:
 
       - name: Install dependencies
         run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
           brew install nasm yasm
           xcodebuild -version
 
