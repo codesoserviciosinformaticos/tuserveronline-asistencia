@@ -158,8 +158,6 @@ fn setup(
     reader: BinaryReader,
     dir: Option<PathBuf>,
     clear: bool,
-    _args: &Vec<String>,
-    _ui: &mut bool,
 ) -> Option<PathBuf> {
     let dir = if let Some(dir) = dir {
         dir
@@ -175,11 +173,6 @@ fn setup(
 
     let mut ts = 0;
     if clear || !is_timestamp_matches(&dir, &mut ts) {
-        #[cfg(windows)]
-        if _args.is_empty() {
-            *_ui = true;
-            ui::setup();
-        }
         std::fs::remove_dir_all(&dir).ok();
     }
     let mut metadata_paths = reader.package_paths.clone();
@@ -261,9 +254,12 @@ fn execute(path: PathBuf, args: Vec<String>, _ui: bool) {
     #[cfg(windows)]
     if _ui {
         match _child {
-            Ok(child) => unsafe {
-                winapi::um::winuser::AllowSetForegroundWindow(child.id() as u32);
-            },
+            Ok(mut child) => {
+                unsafe {
+                    winapi::um::winuser::AllowSetForegroundWindow(child.id() as u32);
+                }
+                win::wait_for_main_window(&mut child);
+            }
             Err(e) => {
                 eprintln!("{:?}", e);
             }
@@ -296,14 +292,17 @@ fn main() -> Result<(), String> {
         }
     }
 
-    let mut ui = false;
+    // Con doble clic se avisa siempre desde el primer momento, no solo al descomprimir.
+    let ui = args.is_empty();
+    #[cfg(windows)]
+    if ui {
+        ui::setup();
+    }
     let reader = BinaryReader::new()?;
     if let Some(exe) = setup(
         reader,
         None,
         click_setup || args.contains(&"--silent-install".to_owned()),
-        &args,
-        &mut ui,
     ) {
         if click_setup {
             args = vec!["--install".to_owned()];
@@ -348,6 +347,76 @@ mod win {
             )
         }
         .map_err(std::io::Error::other)
+    }
+
+    /// Mantiene el «Cargando…» hasta que la ventana del programa se ve de verdad.
+    /// Termina también si el programa se cierra (ya había otro abierto) o si tarda demasiado.
+    pub(super) fn wait_for_main_window(child: &mut std::process::Child) {
+        use std::time::{Duration, Instant};
+        const TIMEOUT: Duration = Duration::from_secs(45);
+        const INTERVAL: Duration = Duration::from_millis(50);
+
+        let start = Instant::now();
+        while start.elapsed() < TIMEOUT {
+            if !matches!(child.try_wait(), Ok(None)) {
+                return;
+            }
+            if has_visible_window(child.id()) {
+                // Tiempo para que se pinte el primer fotograma.
+                std::thread::sleep(Duration::from_millis(150));
+                return;
+            }
+            std::thread::sleep(INTERVAL);
+        }
+    }
+
+    fn has_visible_window(pid: u32) -> bool {
+        use winapi::shared::{
+            minwindef::{BOOL, BYTE, DWORD, FALSE, LPARAM, TRUE},
+            windef::{HWND, RECT},
+        };
+        use winapi::um::winuser::*;
+
+        struct Search {
+            pid: DWORD,
+            found: bool,
+        }
+
+        unsafe extern "system" fn check(hwnd: HWND, lparam: LPARAM) -> BOOL {
+            let search = &mut *(lparam as *mut Search);
+            let mut pid: DWORD = 0;
+            GetWindowThreadProcessId(hwnd, &mut pid);
+            if pid != search.pid || IsWindowVisible(hwnd) == FALSE {
+                return TRUE;
+            }
+            // La ventana nace transparente (opacidad 0) y se hace visible al final.
+            if GetWindowLongW(hwnd, GWL_EXSTYLE) as DWORD & WS_EX_LAYERED != 0 {
+                let mut alpha: BYTE = 255;
+                let mut flags: DWORD = 0;
+                if GetLayeredWindowAttributes(hwnd, std::ptr::null_mut(), &mut alpha, &mut flags)
+                    != FALSE
+                    && flags & LWA_ALPHA != 0
+                    && alpha == 0
+                {
+                    return TRUE;
+                }
+            }
+            let mut rect: RECT = std::mem::zeroed();
+            if GetWindowRect(hwnd, &mut rect) == FALSE
+                || rect.right - rect.left < 100
+                || rect.bottom - rect.top < 100
+            {
+                return TRUE;
+            }
+            search.found = true;
+            FALSE
+        }
+
+        let mut search = Search { pid, found: false };
+        unsafe {
+            EnumWindows(Some(check), &mut search as *mut Search as LPARAM);
+        }
+        search.found
     }
 
     pub(super) fn copy_runtime_broker(dir: &Path) {
