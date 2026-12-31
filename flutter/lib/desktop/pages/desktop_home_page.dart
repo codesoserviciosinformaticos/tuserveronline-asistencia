@@ -60,14 +60,20 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     super.build(context);
     final isIncomingOnly = bind.isIncomingOnly();
     return _buildBlock(
-        child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        buildLeftPane(context),
-        if (!isIncomingOnly) const VerticalDivider(width: 1),
-        if (!isIncomingOnly) Expanded(child: buildRightPane(context)),
-      ],
-    ));
+        child: Obx(() => Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                buildLeftPane(context, stateGlobal.updateMandatory.value),
+                if (!isIncomingOnly) const VerticalDivider(width: 1),
+                if (!isIncomingOnly)
+                  Expanded(
+                      child: stateGlobal.updateMandatory.value
+                          ? const Center(
+                              child: Text(
+                                  'Actualiza el programa para poder conectarte.'))
+                          : buildRightPane(context)),
+              ],
+            )));
   }
 
   Widget _buildBlock({required Widget child}) {
@@ -75,7 +81,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         block: _block, mask: true, use: canBeBlocked, child: child);
   }
 
-  Widget buildLeftPane(BuildContext context) {
+  Widget buildLeftPane(BuildContext context, bool mandatoryUpdate) {
     final isIncomingOnly = bind.isIncomingOnly();
     final isOutgoingOnly = bind.isOutgoingOnly();
     final children = <Widget>[
@@ -93,9 +99,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         alignment: Alignment.center,
         child: loadLogo(),
       ),
-      buildTip(context),
-      if (!isOutgoingOnly) buildIDBoard(context),
-      if (!isOutgoingOnly) buildPasswordBoard(context),
+      if (!mandatoryUpdate) ...[
+        buildTip(context),
+        if (!isOutgoingOnly) buildIDBoard(context),
+        if (!isOutgoingOnly) buildPasswordBoard(context),
+      ],
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
@@ -115,7 +123,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         },
       ),
     ];
-    if (isIncomingOnly) {
+    if (isIncomingOnly && !mandatoryUpdate) {
       children.addAll([
         Divider(),
         OnlineStatusWidget(
@@ -432,6 +440,21 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   Widget buildHelpCards(String updateUrl) {
+    // TuServerOnline: primero, si hay versión nueva.
+    if (isWindows && updateUrl.isNotEmpty) {
+      final mandatory = stateGlobal.updateMandatory.value;
+      final version = bind.mainGetNewVersion();
+      if (mandatory || !isCardClosed) {
+        return buildInstallCard(
+            mandatory ? 'Actualización obligatoria' : 'Nueva versión $version',
+            mandatory
+                ? 'Para seguir usando el programa hay que instalar la versión $version.'
+                : 'Tienes la ${tsoVersion()}. Se tarda menos de un minuto.',
+            'Update',
+            () => handleUpdate(updateUrl),
+            closeButton: !mandatory);
+      }
+    }
     if (isWindows &&
         !bind.isDisableInstallation() &&
         bind.mainIsInstalled() &&

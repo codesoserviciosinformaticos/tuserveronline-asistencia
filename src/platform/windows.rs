@@ -2127,6 +2127,9 @@ pub fn remove_custom_client_staging_dir(staging_dir: &Path) -> ResultType<bool> 
 //    (e.g., is a symlink or has invalid contents).
 // 3. Err if any unexpected error occurs during file operations.
 pub fn prepare_custom_client_update() -> ResultType<bool> {
+    if crate::is_custom_client() {
+        return Ok(true);
+    }
     let custom_client_staging_dir = get_custom_client_staging_dir();
     let current_exe = std::env::current_exe()?;
     let current_exe_dir = current_exe
@@ -3947,6 +3950,10 @@ fn kill_process_by_pids(name: &str, pids: Vec<Pid>) -> ResultType<()> {
 pub fn handle_custom_client_staging_dir_before_update(
     custom_client_staging_dir: &PathBuf,
 ) -> ResultType<()> {
+    // TuServerOnline: el paquete nuevo ya trae su custom.txt; copiar aquí el antiguo lo pisaría.
+    if crate::is_custom_client() {
+        return Ok(());
+    }
     let Some(current_exe_dir) = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|p| p.to_path_buf()))

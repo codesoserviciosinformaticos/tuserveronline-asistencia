@@ -2757,6 +2757,25 @@ pub fn main_get_printer_names() -> SyncReturn<String> {
 pub fn main_get_common(key: String) -> String {
     if key == "tso-version" {
         return crate::common::tso_version().to_owned();
+    } else if key == "tso-novedad" {
+        // Vacío: no hay versión nueva. Consulta la web: llamar siempre por la vía asíncrona.
+        #[cfg(target_os = "windows")]
+        return match crate::updater::tso::comprobar() {
+            Ok(Some(n)) => serde_json::json!({
+                "url": n.url,
+                "version": n.version,
+                "obligatoria": n.obligatoria,
+                "portatil": crate::updater::tso::es_portatil(),
+            })
+            .to_string(),
+            Ok(None) => "".to_owned(),
+            Err(e) => {
+                log::warn!("No se ha podido comprobar si hay versión nueva: {}", e);
+                format!("error:{}", e)
+            }
+        };
+        #[cfg(not(target_os = "windows"))]
+        return "".to_owned();
     } else if key == "is-printer-installed" {
         #[cfg(target_os = "windows")]
         {
@@ -2844,7 +2863,7 @@ pub fn main_get_common_sync(key: String) -> SyncReturn<String> {
     }
     // Metadata verification performs blocking network requests. Keep this key on
     // the asynchronous FFI path to avoid blocking the calling Flutter isolate.
-    if key.starts_with("verified-download-url-") {
+    if key.starts_with("verified-download-url-") || key == "tso-novedad" {
         return SyncReturn("error:unsupported".to_owned());
     }
     SyncReturn(main_get_common(key))
@@ -2864,7 +2883,7 @@ fn verified_update_artifact_for_release_page_url(
     release_page_url: &str,
 ) -> ResultType<crate::update_metadata::VerifiedUpdateArtifact> {
     #[cfg(target_os = "windows")]
-    let update_msi = crate::platform::windows::is_msi_installed()? && !crate::is_custom_client();
+    let update_msi = !crate::is_custom_client() && crate::platform::windows::is_msi_installed()?;
     #[cfg(target_os = "macos")]
     let update_msi = false;
     let query = crate::updater::current_update_artifact_query(update_msi);
@@ -2974,11 +2993,15 @@ pub fn main_set_common(_key: String, _value: String) {
                 new_version_file_str
             );
             #[cfg(target_os = "windows")]
-            let update_res = crate::platform::update_to_verified(
-                new_version_file_str,
-                &artifact.sha256,
-                artifact.size,
-            );
+            let update_res = if crate::updater::tso::es_portatil() {
+                crate::updater::tso::reabrir(&new_version_file, artifact.size, &artifact.sha256)
+            } else {
+                crate::platform::update_to_verified(
+                    new_version_file_str,
+                    &artifact.sha256,
+                    artifact.size,
+                )
+            };
             #[cfg(target_os = "macos")]
             let update_res = crate::platform::macos::update_to_verified_dmg(
                 new_version_file_str,

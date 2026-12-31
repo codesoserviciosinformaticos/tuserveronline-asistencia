@@ -1,6 +1,9 @@
 mod artifact;
 mod download;
+#[cfg(target_os = "windows")]
+pub(crate) mod tso;
 
+#[cfg(not(target_os = "windows"))]
 use crate::common::do_check_software_update;
 use artifact::verified_update_artifact_from_release_page_url;
 pub(crate) use artifact::{current_update_arch, current_update_format, current_update_platform};
@@ -154,12 +157,15 @@ fn start_auto_update_check() -> Sender<UpdateMsg> {
 
 fn start_auto_update_check_(rx_msg: Receiver<UpdateMsg>) {
     std::thread::sleep(INITIAL_CHECK_DELAY);
-    if let Err(e) = check_update(false) {
+    let mut check_interval = DUR_ONE_DAY;
+    if !has_no_active_conns() {
+        check_interval = RETRY_INTERVAL;
+    } else if let Err(e) = check_update(false) {
         log::error!("Error checking for updates: {}", e);
+        check_interval = RETRY_INTERVAL;
     }
 
     let mut last_check_time = Instant::now();
-    let mut check_interval = DUR_ONE_DAY;
     loop {
         let recv_res = rx_msg.recv_timeout(check_interval);
         match &recv_res {
@@ -194,13 +200,24 @@ fn check_update(manually: bool) -> ResultType<()> {
         return Ok(());
     }
     #[cfg(target_os = "windows")]
-    let update_msi = crate::platform::is_msi_installed()? && !crate::is_custom_client();
+    let update_msi = !crate::is_custom_client() && crate::platform::is_msi_installed()?;
     #[cfg(not(target_os = "windows"))]
     let update_msi = false;
-    if !(manually || config::Config::get_bool_option(keys::OPTION_ALLOW_AUTO_UPDATE)) {
-        return Ok(());
+    let allowed = manually || config::Config::get_bool_option(keys::OPTION_ALLOW_AUTO_UPDATE);
+    #[cfg(target_os = "windows")]
+    match tso::comprobar()? {
+        Some(novedad)
+            if (allowed || novedad.obligatoria)
+                && (manually || !tso::intento_reciente(&novedad.version)) => {}
+        _ => return Ok(()),
     }
-    do_check_software_update()?;
+    #[cfg(not(target_os = "windows"))]
+    {
+        if !allowed {
+            return Ok(());
+        }
+        do_check_software_update()?;
+    }
 
     let update_url = crate::common::SOFTWARE_UPDATE_URL.lock().unwrap().clone();
     if update_url.is_empty() {
@@ -229,9 +246,15 @@ fn check_update(manually: bool) -> ResultType<()> {
         // We have checked if the `conns` is empty before, but we need to check again.
         // No need to care about the downloaded file here, because it's rare case that the `conns` are empty
         // before the download, but not empty after the download.
-        if has_no_active_conns() {
+        if !has_no_active_conns() {
+            // Vuelve a intentarlo dentro de un rato; lo descargado se aprovecha.
+            bail!("a session was opened while downloading the update");
+        } else {
             #[cfg(target_os = "windows")]
-            update_new_version(update_msi, version, &file_path, &artifact.sha256);
+            {
+                tso::anotar_intento(version);
+                update_new_version(update_msi, version, &file_path, &artifact.sha256);
+            }
             #[cfg(target_os = "macos")]
             {
                 let Some(file_path) = file_path.to_str() else {

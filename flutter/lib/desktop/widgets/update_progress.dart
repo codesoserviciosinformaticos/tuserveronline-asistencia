@@ -3,11 +3,64 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
+import 'package:flutter_hbb/models/state_model.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:window_manager/window_manager.dart';
 
 const _eventKeyUpdateMe = 'update-me';
+
+// TuServerOnline: avisos de versión nueva (src/updater/tso.rs).
+bool _portatil = false;
+
+String _paginaDescarga() => bind.mainGetAppNameSync().endsWith('-Tecnico')
+    ? 'https://admin.tuserveronline.com/'
+    : 'https://tuserveronline.com/remoto/';
+
+/// Devuelve false si no se ha podido consultar; en ese caso se conserva el aviso que hubiera.
+Future<bool> _buscarActualizacion() async {
+  final res = await bind.mainGetCommon(key: 'tso-novedad');
+  if (res.startsWith('error:')) return false;
+  if (res.isEmpty) {
+    stateGlobal.updateMandatory.value = false;
+    stateGlobal.updateUrl.value = '';
+    return true;
+  }
+  final novedad = jsonDecode(res);
+  _portatil = novedad['portatil'] == true;
+  stateGlobal.updateMandatory.value = novedad['obligatoria'] == true;
+  stateGlobal.updateUrl.value = novedad['url'];
+  return true;
+}
+
+/// Al abrir y cada seis horas. El programa instalado se actualiza desde su servicio; el que se usa
+/// sin instalar lo hace aquí, solo al abrirse, para no cerrarlo en mitad de una asistencia.
+Future<void> iniciarActualizaciones() async {
+  Timer.periodic(const Duration(hours: 6), (_) => _buscarActualizacion());
+  await Future.delayed(const Duration(seconds: 3));
+  await _buscarActualizacion();
+  final url = stateGlobal.updateUrl.value;
+  if (url.isNotEmpty &&
+      _portatil &&
+      mainGetBoolOptionSync(kOptionAllowAutoUpdate) &&
+      await windowManager.isVisible()) {
+    handleUpdate(url);
+  }
+}
+
+/// Botón «Buscar actualizaciones».
+Future<void> buscarActualizacionAhora() async {
+  showToast('Buscando actualizaciones…');
+  if (!await _buscarActualizacion()) {
+    showToast('No se ha podido comprobar. Revisa la conexión a Internet.');
+  } else if (stateGlobal.updateUrl.value.isEmpty) {
+    showToast('Ya tienes la última versión (${tsoVersion()}).');
+  } else {
+    handleUpdate(stateGlobal.updateUrl.value);
+  }
+}
 
 Future<void> _handleUpdateMe(
     String releasePageUrl, Map<String, dynamic> evt) async {
@@ -100,7 +153,7 @@ void _showUpdateError(String releasePageUrl, String error) {
   debugPrint('Update error: $error');
   gFFI.dialogManager.dismissAll();
   msgBox(gFFI.sessionId, 'custom-nocancel-nook-hasclose', 'Error', error,
-      releasePageUrl, gFFI.dialogManager);
+      _paginaDescarga(), gFFI.dialogManager);
 }
 
 class UpdateProgress extends StatefulWidget {
@@ -182,7 +235,7 @@ class UpdateProgressState extends State<UpdateProgress> {
     }
 
     jumplink() {
-      launchUrl(Uri.parse(releasePageUrl));
+      launchUrl(Uri.parse(_paginaDescarga()));
       dialogManager.dismissAll();
     }
 

@@ -244,6 +244,8 @@ fn execute(path: PathBuf, args: Vec<String>, _ui: bool) {
     }
 
     cmd.env(APPNAME_RUNTIME_ENV_KEY, exe_name);
+    // Para que el programa pueda sustituir este archivo al actualizarse (src/updater/tso.rs).
+    cmd.env("TSO_EJECUTABLE_ORIGINAL", &exe);
     if use_null_stdio() {
         cmd.stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -302,6 +304,8 @@ fn main() -> Result<(), String> {
     if ui {
         ui::setup();
     }
+    #[cfg(windows)]
+    win::wait_for_previous_version();
     let reader = BinaryReader::new()?;
     if let Some(exe) = setup(
         reader,
@@ -325,6 +329,28 @@ mod win {
     // Used for privacy mode(magnifier impl).
     pub const RUNTIME_BROKER_EXE: &'static str = "C:\\Windows\\System32\\RuntimeBroker.exe";
     pub const WIN_TOPMOST_INJECTED_PROCESS_EXE: &'static str = "RuntimeBroker_rustdesk.exe";
+
+    /// Tras una actualización, la versión anterior todavía se está cerrando y las dos se
+    /// descomprimen en la misma carpeta: hay que esperar para no mezclar archivos.
+    pub(super) fn wait_for_previous_version() {
+        use winapi::um::{
+            handleapi::CloseHandle, processthreadsapi::OpenProcess, synchapi::WaitForSingleObject,
+            winnt::SYNCHRONIZE,
+        };
+        const KEY: &str = "TSO_ESPERAR_PID";
+        const TIMEOUT_MS: u32 = 20_000;
+        let pid = std::env::var(KEY).ok().and_then(|pid| pid.parse::<u32>().ok());
+        std::env::remove_var(KEY);
+        let Some(pid) = pid else { return };
+        unsafe {
+            let process = OpenProcess(SYNCHRONIZE, 0, pid);
+            if !process.is_null() {
+                WaitForSingleObject(process, TIMEOUT_MS);
+                CloseHandle(process);
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(300));
+    }
 
     pub(super) fn schedule_verified_update_cleanup() -> std::io::Result<()> {
         use windows::{
