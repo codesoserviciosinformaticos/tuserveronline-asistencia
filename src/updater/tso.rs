@@ -24,6 +24,7 @@ use serde_derive::Deserialize;
 use std::{
     io::{Cursor, Read},
     path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -200,7 +201,20 @@ pub fn anotar_intento(version: &str) {
 }
 
 /// Versión sin instalar: deja el programa nuevo en el sitio del que se abrió, lo abre y cierra este.
+/// Un antivirus puede retener la apertura un buen rato; mientras tanto no se admite otra.
 pub fn reabrir(descargado: &Path, tamano: u64, sha256: &str) -> ResultType<()> {
+    static EN_MARCHA: AtomicBool = AtomicBool::new(false);
+    if EN_MARCHA.swap(true, Ordering::SeqCst) {
+        return Ok(());
+    }
+    let hecho = reabrir_(descargado, tamano, sha256);
+    if hecho.is_err() {
+        EN_MARCHA.store(false, Ordering::SeqCst);
+    }
+    hecho
+}
+
+fn reabrir_(descargado: &Path, tamano: u64, sha256: &str) -> ResultType<()> {
     if !super::has_no_active_conns() {
         bail!("hay una conexión abierta");
     }
@@ -223,12 +237,13 @@ pub fn reabrir(descargado: &Path, tamano: u64, sha256: &str) -> ResultType<()> {
             descargado.to_owned()
         }
     };
-    std::process::Command::new(&nuevo)
-        .env(ENV_ESPERAR, std::process::id().to_string())
-        .spawn()?;
+    // Antes de abrir: el programa nuevo cierra este si tarda en irse.
     if nuevo != descargado {
         super::remove_update_file(descargado);
     }
+    std::process::Command::new(&nuevo)
+        .env(ENV_ESPERAR, std::process::id().to_string())
+        .spawn()?;
     std::thread::spawn(|| {
         std::thread::sleep(Duration::from_millis(300));
         std::process::exit(0);
@@ -236,10 +251,21 @@ pub fn reabrir(descargado: &Path, tamano: u64, sha256: &str) -> ResultType<()> {
     Ok(())
 }
 
+/// Un programa en uso no se puede sobrescribir, pero sí cambiar de nombre. El apartado lo borra el
+/// paquete nuevo al abrirse (libs/portable/src/main.rs).
 fn sustituir(original: &Path, bytes: &[u8]) -> ResultType<()> {
     let provisional = original.with_extension("nuevo");
-    let hecho = std::fs::write(&provisional, bytes)
-        .and_then(|_| std::fs::rename(&provisional, original));
+    let apartado = original.with_extension("anterior");
+    std::fs::remove_file(&apartado).ok();
+    let hecho = std::fs::write(&provisional, bytes).and_then(|_| {
+        std::fs::rename(&provisional, original).or_else(|_| {
+            std::fs::rename(original, &apartado)?;
+            std::fs::rename(&provisional, original).map_err(|e| {
+                std::fs::rename(&apartado, original).ok();
+                e
+            })
+        })
+    });
     if hecho.is_err() {
         std::fs::remove_file(&provisional).ok();
     }
@@ -259,6 +285,24 @@ mod tests {
         assert!(!anterior("2027.1.5", "2026.12.31"));
         assert!(!anterior("2027.1.5", ""));
         assert!(!anterior("2027.1.5", "2027.1.x"));
+    }
+
+    #[test]
+    fn sustituye_aunque_este_en_uso() {
+        let carpeta = std::env::temp_dir().join(format!("tso-prueba-{}", std::process::id()));
+        std::fs::create_dir_all(&carpeta).unwrap();
+        let exe = carpeta.join("programa.exe");
+        std::fs::copy("C:\\Windows\\System32\\PING.EXE", &exe).unwrap();
+        let mut en_uso = std::process::Command::new(&exe)
+            .args(["-n", "30", "127.0.0.1"])
+            .spawn()
+            .unwrap();
+        let hecho = sustituir(&exe, b"nuevo");
+        en_uso.kill().ok();
+        en_uso.wait().ok();
+        assert!(hecho.is_ok());
+        assert_eq!(std::fs::read(&exe).unwrap(), b"nuevo");
+        std::fs::remove_dir_all(&carpeta).ok();
     }
 
     #[test]

@@ -304,9 +304,9 @@ fn main() -> Result<(), String> {
     if ui {
         ui::setup();
     }
-    #[cfg(windows)]
-    win::wait_for_previous_version();
     let reader = BinaryReader::new()?;
+    #[cfg(windows)]
+    win::wait_for_previous_version(&reader.exe);
     if let Some(exe) = setup(
         reader,
         None,
@@ -331,21 +331,40 @@ mod win {
     pub const WIN_TOPMOST_INJECTED_PROCESS_EXE: &'static str = "RuntimeBroker_rustdesk.exe";
 
     /// Tras una actualización, la versión anterior todavía se está cerrando y las dos se
-    /// descomprimen en la misma carpeta: hay que esperar para no mezclar archivos.
-    pub(super) fn wait_for_previous_version() {
+    /// descomprimen en la misma carpeta: hay que esperar para no mezclar archivos. Si un antivirus
+    /// la tiene retenida se cierra desde aquí: ya no le queda nada por hacer.
+    pub(super) fn wait_for_previous_version(program: &str) {
         use winapi::um::{
-            handleapi::CloseHandle, processthreadsapi::OpenProcess, synchapi::WaitForSingleObject,
-            winnt::SYNCHRONIZE,
+            handleapi::CloseHandle,
+            processthreadsapi::{OpenProcess, TerminateProcess},
+            synchapi::WaitForSingleObject,
+            winnt::{PROCESS_TERMINATE, SYNCHRONIZE},
         };
         const KEY: &str = "TSO_ESPERAR_PID";
-        const TIMEOUT_MS: u32 = 20_000;
+        const GRACE_MS: u32 = 3_000;
+        const TIMEOUT_MS: u32 = 10_000;
+        // El que se apartó al sustituirlo (src/updater/tso.rs).
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = fs::remove_file(exe.with_extension("anterior"));
+        }
         let pid = std::env::var(KEY).ok().and_then(|pid| pid.parse::<u32>().ok());
         std::env::remove_var(KEY);
         let Some(pid) = pid else { return };
+        let program = Path::new(program).file_name().and_then(|name| name.to_str());
+        let same_program = match (process_file_name(pid), program) {
+            (Some(running), Some(program)) => running.eq_ignore_ascii_case(program),
+            _ => false,
+        };
+        if !same_program {
+            return;
+        }
         unsafe {
-            let process = OpenProcess(SYNCHRONIZE, 0, pid);
+            let process = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, 0, pid);
             if !process.is_null() {
-                WaitForSingleObject(process, TIMEOUT_MS);
+                if WaitForSingleObject(process, GRACE_MS) != 0 {
+                    TerminateProcess(process, 0);
+                    WaitForSingleObject(process, TIMEOUT_MS);
+                }
                 CloseHandle(process);
             }
         }

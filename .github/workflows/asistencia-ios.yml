@@ -4,6 +4,8 @@ name: Asistencia iOS
 
 on:
   workflow_dispatch:
+    inputs:
+      equipo: { description: "Mac de GitHub (macos-26, macos-15 o macos-15-intel): si no hay libres de uno, probar otro", default: "macos-26" }
 
 permissions:
   contents: read
@@ -22,7 +24,7 @@ jobs:
 
   ios:
     needs: [bridge]
-    runs-on: macos-15-intel # los de chip Apple se quedaban sin asignar; Apple exige el SDK de iOS 26 (Xcode 26.3)
+    runs-on: ${{ inputs.equipo }}
     timeout-minutes: 180
     steps:
       - name: Checkout source code
@@ -33,7 +35,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app
+          sudo xcode-select -s /Applications/Xcode_26.3.app # Apple exige el SDK de iOS 26
           brew install nasm yasm
           xcodebuild -version
 

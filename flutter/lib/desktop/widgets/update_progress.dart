@@ -50,6 +50,22 @@ Future<void> iniciarActualizaciones() async {
   }
 }
 
+/// Hasta que este programa se cierra: un antivirus puede tardar en dejar abrir el nuevo.
+void _mostrarAbriendo() {
+  gFFI.dialogManager.dismissAll();
+  gFFI.dialogManager.show(
+      (setState, close, context) => const CustomAlertDialog(
+            title: Text('Abriendo la nueva versión…'),
+            content: Column(mainAxisSize: MainAxisSize.min, children: [
+              LinearProgressIndicator(),
+              SizedBox(height: 12),
+              Text(
+                  'Puede tardar un poco si el antivirus la está revisando. No cierres el programa.'),
+            ]),
+          ),
+      tag: 'abriendo-version');
+}
+
 /// Botón «Buscar actualizaciones».
 Future<void> buscarActualizacionAhora() async {
   showToast('Buscando actualizaciones…');
@@ -326,6 +342,7 @@ class UpdateProgressState extends State<UpdateProgress> {
       gFFI.dialogManager,
       onSubmit: () async {
         debugPrint('Downloaded, update to new version now');
+        if (_portatil) _mostrarAbriendo();
         platformFFI.registerEventHandler(_eventKeyUpdateMe, _eventKeyUpdateMe,
             (evt) => _handleUpdateMe(releasePageUrl, evt),
             replace: true);
