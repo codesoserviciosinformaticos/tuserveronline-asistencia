@@ -28,6 +28,6 @@ while (((Get-Date) - $t).TotalSeconds -lt $Segundos) {
 $fin = Estado; "Final: $fin"; "--- Pantalla"; & "$PSScriptRoot\leer-pantalla.ps1" $app
 "--- Registro"
 Get-ChildItem "$env:APPDATA\$app\log", "$env:SystemRoot\ServiceProfiles\LocalService\AppData\Roaming\$app\log" -Recurse -Filter *.log -ErrorAction SilentlyContinue |
-  Select-String 'updat|actualiz|versi' | ForEach-Object { "$($_.Filename): $($_.Line)".Substring(0, [Math]::Min(260, "$($_.Filename): $($_.Line)".Length)) } | Select-Object -Last 30
+  Select-String 'updat|actualiz|versi|hwcodec' | ForEach-Object { "$($_.Filename): $($_.Line)".Substring(0, [Math]::Min(260, "$($_.Filename): $($_.Line)".Length)) } | Select-Object -Last 30
 if ($fin.Archivo -ne $Esperada -or $fin.Registro -ne $Esperada -or $fin.Servicio -ne 'Running') { throw "se esperaba la $Esperada con el servicio en marcha" }
 "CORRECTO: $Esperada"

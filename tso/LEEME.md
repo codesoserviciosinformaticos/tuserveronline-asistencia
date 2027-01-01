@@ -14,6 +14,7 @@ Cambios respecto a RustDesk (diciembre de 2026):
 - compilación de Windows x64, Mac (Intel y Apple Silicon), Android y, como técnico, iPhone y iPad (`.github/workflows/asistencia-*.yml`);
 - versión propia por fecha (`tso/version.txt`), visible en el programa, el instalador y las propiedades del archivo;
 - actualizaciones propias en Windows (`src/updater/tso.rs`): aviso firmado con Ed25519 en tuserveronline.com, casilla para desactivarlas y versión mínima obligatoria;
+- aceleración de vídeo desactivada de serie (`enable-hwcodec`): al abrirse, la comprobación de la tarjeta gráfica podía bloquear algún equipo;
 - aviso «Cargando…» con el logo al abrir el programa en Windows y textos de conexión propios;
 - identificadores propios en Mac y Android (`es.codeso.tuserveronline.*`).
 

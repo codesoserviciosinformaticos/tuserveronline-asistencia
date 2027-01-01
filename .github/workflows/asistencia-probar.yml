@@ -4,10 +4,11 @@ name: Asistencia probar actualización
 on:
   workflow_dispatch:
     inputs:
-      programa: { description: "TuServerOnline-Tecnico o TuServerOnline-Asistencia-Instalable", default: "TuServerOnline-Tecnico" }
+      programa: { description: "TuServerOnline-Tecnico, TuServerOnline-Asistencia-Instalable o TuServerOnline-Asistencia (sin instalar)", default: "TuServerOnline-Tecnico" }
       anterior: { description: "Versión que se instala", required: true }
       esperada: { description: "Versión que debe quedar", required: true }
       casilla: { description: "Vacío: como viene de serie. N: actualizaciones automáticas desactivadas", default: "" }
+      ocupar: { description: "Solo sin instalar: segundos con el canal interno ocupado, como con un antivirus", default: "0" }
 
 permissions:
   contents: read
@@ -28,4 +29,7 @@ jobs:
           ANTERIOR: ${{ inputs.anterior }}
           ESPERADA: ${{ inputs.esperada }}
           CASILLA: ${{ inputs.casilla }}
-        run: tso\pruebas\actualizacion.ps1 $env:PROGRAMA $env:ANTERIOR $env:ESPERADA $env:CASILLA
+          OCUPAR: ${{ inputs.ocupar }}
+        run: |
+          if ($env:PROGRAMA -eq 'TuServerOnline-Asistencia') { tso\pruebas\sin-instalar.ps1 $env:ANTERIOR $env:ESPERADA $env:OCUPAR }
+          else { tso\pruebas\actualizacion.ps1 $env:PROGRAMA $env:ANTERIOR $env:ESPERADA $env:CASILLA }

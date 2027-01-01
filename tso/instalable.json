@@ -3,7 +3,7 @@
   "conn-type": "incoming",
   "disable-account": "Y",
   "disable-ab": "Y",
-  "default-settings": { "allow-auto-update": "Y", "temporary-password-length": "8", "enable-lan-discovery": "N", "verification-method": "use-both-passwords" },
+  "default-settings": { "allow-auto-update": "Y", "enable-hwcodec": "N", "temporary-password-length": "8", "enable-lan-discovery": "N", "verification-method": "use-both-passwords" },
   "override-settings": {
     "custom-rendezvous-server": "asistencia.tuserveronline.com",
     "key": "2s+QyJNSMlzKeRP8H+HBQ7aVlAhsPQ7vaYqd79SiVFU=",
